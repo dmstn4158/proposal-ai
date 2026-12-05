@@ -1,0 +1,13 @@
+{
+	"folders": [
+		{
+			"path": ".venv"
+		},
+		{
+			"path": "data"
+		},
+		{
+			"path": "modules"
+		}
+	]
+}
