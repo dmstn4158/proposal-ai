@@ -5,7 +5,7 @@ import streamlit as st
 
 from modules import llm
 from modules.analyze import classify, extract_requirements
-from modules.export import NotApproved, export_docx
+from modules.export_pptx import NotApproved, export_pptx
 from modules.extract import extract_text, split_chunks
 from modules.generate import make_draft
 
@@ -23,8 +23,10 @@ else:
 with st.sidebar:
     st.header("1. 자료 입력")
     customer = st.text_input("고객사명", "한빛물류")
-    past_files = st.file_uploader("과거 제안서 (PDF/DOCX/TXT)", accept_multiple_files=True)
-    rfp_file = st.file_uploader("신규 RFP/RFI", type=["pdf", "docx", "txt"])
+    project = st.text_input("사업명", "통합 물류 관리 플랫폼 구축")
+    vendor = st.text_input("제안사명", "넥스트브릿지(가상)")
+    past_files = st.file_uploader("과거 제안서 (PPTX/PDF/DOCX/TXT)", accept_multiple_files=True)
+    rfp_file = st.file_uploader("신규 RFP/RFI", type=["pdf", "docx", "pptx", "txt"])
     use_sample = st.button("샘플 데이터 불러오기")
     run = st.button("분석 및 초안 생성", type="primary")
 
@@ -51,6 +53,8 @@ if run:
             items = [classify(r, chunks) for r in extract_requirements(rfp_text)]
             st.session_state["items"] = items
             st.session_state["customer"] = customer
+            st.session_state["project"] = project
+            st.session_state["vendor"] = vendor
             st.session_state["state"] = {
                 i["id"]: {"text": make_draft(i, customer), "approved": False} for i in items}
             st.session_state["n_chunks"] = len(chunks)
@@ -63,11 +67,7 @@ if not items:
 
 state = st.session_state["state"]
 c = {k: sum(1 for i in items if i["color"] == k) for k in BADGE}
-approved = sum(1 for i in items if state[i["id"]]["approved"])
-m1, m2, m3, m4 = st.columns(4)
-m1.metric("🟢 자동 작성", c["green"]); m2.metric("🟡 신규 요구", c["yellow"])
-m3.metric("🔴 검토 필수", c["red"]); m4.metric("승인 완료", f"{approved}/{len(items)}")
-st.progress(approved / len(items))
+summary = st.container()  # 승인 수는 아래 체크박스를 반영한 뒤 채운다
 
 st.subheader("2. 항목별 검토·승인")
 for i in items:
@@ -89,15 +89,25 @@ for i in items:
             ok = False
         s["approved"] = ok
 
+# 이번 실행의 체크박스 값을 반영한 뒤 집계해야 마지막 승인 직후 바로 내보내기가 열린다
+approved = sum(1 for i in items if state[i["id"]]["approved"])
+with summary:
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("🟢 자동 작성", c["green"]); m2.metric("🟡 신규 요구", c["yellow"])
+    m3.metric("🔴 검토 필수", c["red"]); m4.metric("승인 완료", f"{approved}/{len(items)}")
+    st.progress(approved / len(items))
+
 # ---------- 3. 내보내기 ----------
-st.subheader("3. 최종 제안서 내보내기")
+st.subheader("3. 고객 발표용 제안서(PPTX) 내보내기")
 if approved < len(items):
     st.warning(f"미승인 항목 {len(items) - approved}건이 남아 있어 내보낼 수 없습니다.")
 else:
     try:
-        st.download_button("최종 제안서 DOCX 다운로드",
-                           export_docx(st.session_state["customer"], items, state),
-                           file_name=f'{st.session_state["customer"]}_제안서.docx',
+        st.download_button("제안요약서 PPTX 다운로드",
+                           export_pptx(st.session_state["customer"], items, state,
+                                       project=st.session_state.get("project", ""),
+                                       vendor=st.session_state.get("vendor", "제안사")),
+                           file_name=f'{st.session_state["customer"]}_제안요약서.pptx',
                            type="primary")
     except NotApproved as e:
         st.error(str(e))

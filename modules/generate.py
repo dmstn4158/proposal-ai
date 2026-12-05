@@ -38,7 +38,7 @@ def draft_estimate() -> str:
     for g, n, price in GRADES:
         amt = round(n * months * price)
         total += amt
-        lines.append(f"{g} | {n} | {months:.1f} | {price:,} | {amt:,}")
+        lines.append(f"{g} | {n} | {months:.2f} | {price:,} | {amt:,}")
     lines.append(f"합계 | | | | {total:,}")
     lines.append("\n※ 임의 가정 단가 기반 초안입니다. 실제 사내 단가표로 반드시 수정·승인하세요.")
     return "\n".join(lines)
