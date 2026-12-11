@@ -1,6 +1,0 @@
-streamlit
-anthropic
-python-docx
-python-pptx
-pypdf
-python-dotenv
