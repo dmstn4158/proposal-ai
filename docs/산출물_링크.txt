@@ -1,0 +1,4 @@
+[제안핏 ProposalFit 최종 산출물]
+- 배포 앱(데모 모드): https://proposal-fit.streamlit.app
+- GitHub 저장소: https://github.com/dmstn4158/proposal-ai
+- 팀: 김은수, 김영숙, 아인, 짱
