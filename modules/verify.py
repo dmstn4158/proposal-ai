@@ -34,6 +34,50 @@ def _numbers(text: str) -> set[str]:
     return {m.group(1).replace(",", "").rstrip(".") for m in _TOKEN.finditer(text or "")}
 
 
+# ---------- 요구 수치 조건 (분류 보강용) ----------
+# 요구사항의 '24시간', '365일', '99.9%', '5년간', '10건', '30명' 같은 수치 조건을 (값, 단위)로 뽑는다.
+# 단위는 긴 것부터 맞춰 정규화한다: '5년간'→(5, 년), '12개월'→(12, 개월). 값만 같고 단위가 다르면 다른 조건이다.
+CONDITION_UNITS = sorted(
+    ["억원", "만원", "천원", "억", "원", "달러", "명", "인", "M/M", "MM", "년도", "년", "건", "개사", "곳",
+     "개월", "개", "주", "일", "시간", "분", "초", "회", "%", "퍼센트", "배"], key=len, reverse=True)
+_UNIT_ALIAS = {"퍼센트": "%", "년도": "년", "MM": "M/M"}
+
+
+def _match_unit(unit: str) -> str | None:
+    """단위 문자열 앞부분에 맞는 단위(원문 표기). '년간'→'년', '명의'→'명'."""
+    return next((u for u in CONDITION_UNITS if unit.startswith(u)), None)
+
+
+def _canon_value(raw: str) -> str:
+    v = raw.replace(",", "").rstrip(".")
+    if "." in v:
+        v = v.rstrip("0").rstrip(".")
+    return v.lstrip("0") or "0"
+
+
+def numeric_conditions(text: str) -> list[dict]:
+    """단위가 붙은 수치 조건만 [{text, key:(값, 단위)}]로 돌려준다. 'HL7'처럼 영문자에 붙은 숫자는 제외."""
+    out, seen = [], set()
+    text = text or ""
+    for m in _TOKEN.finditer(text):
+        if m.start() > 0 and re.match(r"[A-Za-z0-9.\-]", text[m.start() - 1]):
+            continue
+        unit = _match_unit(m.group(2))
+        if unit is None:
+            continue
+        key = (_canon_value(m.group(1)), _UNIT_ALIAS.get(unit, unit))
+        if key not in seen:
+            seen.add(key)
+            out.append({"text": m.group(1) + unit, "key": key})
+    return out
+
+
+def missing_conditions(requirement: str, evidence: str) -> list[str]:
+    """요구사항의 수치 조건 중 근거 문단에 같은 (값, 단위)가 없는 것의 원문 표기."""
+    have = {c["key"] for c in numeric_conditions(evidence)}
+    return [c["text"] for c in numeric_conditions(requirement) if c["key"] not in have]
+
+
 _NOTE = re.compile(r"^\s*\[(확인 필요|검토 필요|TODO|TBD)", re.I)
 
 

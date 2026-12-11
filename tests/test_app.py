@@ -73,6 +73,17 @@ def _analyzed():
     return at, at.session_state["run"]
 
 
+def test_medical_24x365_shown_as_yellow_with_reason():
+    at = new_app()
+    at.selectbox(key="sample_choice").select("04_의료_새솔병원").run()
+    at.button(key="btn_sample").click().run()
+    at.button(key="btn_run").click().run()
+    req06 = next(i for i in at.session_state["run"]["items"] if i["id"] == "REQ-06")
+    assert req06["color"] == "yellow"
+    assert any("요구 수치 확인 필요: 24시간, 365일" in w.value for w in at.warning)
+    assert any("참고 문단" in c.value for c in at.caption)
+
+
 def test_number_warning_on_green_item():
     at, res = _analyzed()
     green = next(i for i in res["items"] if i["color"] == "green")

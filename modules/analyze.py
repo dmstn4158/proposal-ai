@@ -2,6 +2,7 @@
 import re
 
 from . import llm
+from .verify import missing_conditions
 
 # 이 카테고리는 근거가 있어도 항상 '빨강(초안만, 승인 필수)'
 RED_CATEGORIES = ("WBS", "견적", "일정", "비용")
@@ -91,11 +92,19 @@ def classify(req: dict, chunks: list[dict]) -> dict:
         s = similarity(req["text"] + req["category"], c["text"] + c["section"])
         if s > score:
             best, score = c, s
+    reason, reference = None, None
     if any(k in req["category"] for k in RED_CATEGORIES):
         color = "red"
     elif best and score >= GREEN_THRESHOLD:
         color = "green"
+        # 문장이 비슷해도 요구 수치(24시간, 365일, 99.9% 등)를 근거가 뒷받침하지 못하면 초록으로 두지 않는다.
+        # 예: 요구 '24시간 365일 대응' vs 근거 '평일 09~18시 헬프데스크'. 근거에도 '최근 5년간'이 있으면 초록 유지.
+        missing = missing_conditions(req["text"], best["text"])
+        if missing:
+            color = "yellow"
+            reason = f"요구 수치 확인 필요: {', '.join(missing)} (근거 문단에 같은 조건이 없음)"
+            reference = best  # 담당자가 참고할 수 있게 가장 비슷한 문단은 남긴다 (초안에는 쓰지 않음)
     else:
         color = "yellow"
     return {**req, "color": color, "score": round(score, 2),
-            "evidence": best if color == "green" else None}
+            "evidence": best if color == "green" else None, "reason": reason, "reference": reference}

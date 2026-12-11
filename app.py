@@ -242,6 +242,10 @@ for i in items:
         st.write(f'**요구사항:** {i["text"]}')
         if i["color"] == "green":
             st.caption(f'근거: {i["evidence"]["source"]} / {i["evidence"]["section"]} (유사도 {i["score"]})')
+        elif i["color"] == "yellow" and i.get("reason"):
+            st.warning(f'⚠️ {i["reason"]} — 비슷한 문단은 있지만 요구 수치를 충족한다는 근거가 없어 담당자가 직접 작성해야 합니다.')
+            ref = i["reference"]
+            st.caption(f'참고 문단: {ref["source"]} / {ref["section"]} (유사도 {i["score"]}) — {ref["text"]}')
         elif i["color"] == "yellow":
             st.caption("과거 제안서에 근거가 없습니다. 담당자가 직접 작성해 주세요.")
         else:

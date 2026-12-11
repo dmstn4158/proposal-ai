@@ -40,7 +40,7 @@ def run_flow(sample: str, timeout: float = 300) -> dict:
         "red": sum(i["color"] == "red" for i in items),
         "analysis_sec": res["elapsed"], "fallbacks": res["fallbacks"],
         "num_warnings": int(at.metric[4].value),
-        "items": [{k: i.get(k) for k in ("id", "category", "color", "score")}
+        "items": [{k: i.get(k) for k in ("id", "category", "color", "score", "reason")}
                   | {"source": (i.get("evidence") or {}).get("source"),
                      "section": (i.get("evidence") or {}).get("section")} for i in items],
     }

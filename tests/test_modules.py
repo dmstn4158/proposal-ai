@@ -3,9 +3,9 @@ from unittest.mock import patch
 import pytest
 
 from modules import llm, store
-from modules.analyze import extract_requirements, parse_requirements
+from modules.analyze import classify, extract_requirements, parse_requirements
 from modules.extract import ExtractError, extract_text
-from modules.verify import internal_notes, unsupported_numbers
+from modules.verify import internal_notes, missing_conditions, unsupported_numbers
 
 
 # ---------- 2. 파일 검사 ----------
@@ -60,6 +60,38 @@ def test_internal_notes_detected_and_removed_from_export():
     text = "본문입니다.\n[확인 필요] 의료 실적 근거 없음\n마지막 문장."
     assert internal_notes(text) == ["[확인 필요] 의료 실적 근거 없음"]
     assert _clean(text) == "본문입니다.\n마지막 문장."
+
+
+# ---------- 요구 수치 조건 (분류 보강) ----------
+SUPPORT = "오픈 후 12개월 무상 하자보수를 제공하며, 평일 09~18시 헬프데스크와 장애 등급별 대응 시간 기준(긴급 2시간 이내)을 운영합니다."
+
+
+@pytest.mark.parametrize("req, evidence, missing", [
+    ("24시간 365일 장애 대응 체계를 기술하시오.", SUPPORT, ["24시간", "365일"]),
+    ("최근 5년간 구축 실적을 기술하시오.", "최근 5년간 물류 ERP 구축 12건", []),      # 근거에도 같은 표현 → 유지
+    ("최근 5년 실적", "최근 5년간 실적", []),                                       # 5년 == 5년간
+    ("가용률 99.9% 이상", "가용률 99.90%를 보장", []),                               # 99.9 == 99.90
+    ("가용률 99.9% 이상", "가용률 99%", ["99.9%"]),
+    ("12시간 이내 복구", SUPPORT, ["12시간"]),                                       # 근거의 12개월과 다른 조건
+    ("구축 실적 10건, 투입 인력 30명 이상", "구축 10건, 인력 25명", ["30명"]),
+    ("HL7 FHIR 표준 연동 및 ISMS-P 인증", SUPPORT, []),                             # 단위 없는 숫자는 조건 아님
+])
+def test_missing_conditions(req, evidence, missing):
+    assert missing_conditions(req, evidence) == missing
+
+
+def test_classify_demotes_green_when_numbers_unsupported():
+    chunk = {"source": "A.txt", "section": "유지보수", "text": SUPPORT}
+    item = classify({"id": "REQ-06", "category": "유지보수", "text": "24시간 365일 장애 대응 체계와 하자보수 기간을 기술하시오."}, [chunk])
+    assert item["color"] == "yellow" and item["evidence"] is None
+    assert item["reason"].startswith("요구 수치 확인 필요: 24시간, 365일")
+    assert item["reference"] is chunk
+
+
+def test_classify_keeps_green_when_same_condition_in_evidence():
+    chunk = {"source": "A.txt", "section": "수행실적", "text": "최근 5년간 물류 ERP 구축 12건, 재고 관리 시스템 고도화 7건을 수행했습니다."}
+    item = classify({"id": "REQ-02", "category": "수행실적", "text": "최근 5년간 물류 ERP 및 재고 관리 시스템 구축 실적을 기술하시오."}, [chunk])
+    assert item["color"] == "green" and item["reason"] is None
 
 
 # ---------- 1. AI 실패 기록 ----------
