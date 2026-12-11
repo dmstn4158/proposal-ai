@@ -1,3 +1,11 @@
+# 비밀 정보 (API 키) - 절대 커밋하지 않는다
 .env
+
+# 가상환경 / 캐시
 .venv/
 __pycache__/
+*.pyc
+.pytest_cache/
+
+# 로컬 DB (과거 제안서 보관함 - 기밀)
+*.db

@@ -44,6 +44,8 @@ def _clean(text: str) -> str:
         s = line.strip()
         if s.startswith("※") and any(k in s for k in ("초안", "가정", "담당자", "승인")):
             continue
+        if re.match(r"\[(확인 필요|검토 필요|TODO|TBD)", s, re.I):  # AI가 남긴 내부 확인 메모
+            continue
         keep.append(line)
     return "\n".join(keep).strip()
 

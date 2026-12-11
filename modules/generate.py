@@ -13,9 +13,12 @@ def draft_green(item: dict, customer: str) -> str:
         "근거에 없는 사실(수치, 실적, 인증)은 절대 추가하지 마세요. "
         '{"draft":"..."} 형식.',
         f"고객사: {customer}\n요구사항: {item['text']}\n근거 문단: {ev['text']}",
+        where=f"{item['id']} 초안 작성",
     )
-    if isinstance(res, dict) and res.get("draft"):
-        return res["draft"]
+    if isinstance(res, dict) and str(res.get("draft", "")).strip():
+        return str(res["draft"])
+    if res is not None:  # None이면 ask_json이 이미 실패를 기록했다
+        llm.note_fallback(f"{item['id']} 초안 작성", "응답에 draft 항목이 없음")
     return f"{customer}의 요구사항에 대해 아래와 같이 제안드립니다.\n\n{base}"
 
 
